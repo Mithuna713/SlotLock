@@ -3,9 +3,18 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
+
+const isAdmin = (email) =>
+  (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(email);
+const roleOf = (user) => (isAdmin(user.email) ? 'admin' : 'user');
+
 const sign = (user) =>
-  jwt.sign({ id: user._id, name: user.name }, process.env.JWT_SECRET, { expiresIn: '7d' });
-const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email });
+  jwt.sign({ id: user._id, name: user.name, role: roleOf(user) }, process.env.JWT_SECRET, { expiresIn: '7d' });
+const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: roleOf(u) });
 
 const register = async (req, res, next) => {
   try {

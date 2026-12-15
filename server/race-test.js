@@ -1,9 +1,13 @@
+require('dotenv').config();
+const mongoose = require('mongoose');
+const Slot = require('./models/Slot');
+
 const BASE = 'http://localhost:3000';
 const headers = { 'Content-Type': 'application/json' };
 const run = Date.now();
 
 (async () => {
-  // 50 different users register and log in
+  // 50 different users register
   const tokens = await Promise.all(
     Array.from({ length: 50 }, async (_, i) => {
       const r = await fetch(`${BASE}/auth/register`, {
@@ -19,17 +23,14 @@ const run = Date.now();
     })
   );
 
-  const created = await fetch(`${BASE}/slots`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ resource: 'Race Test 50', startTime: '2026-12-30T10:00:00Z' }),
-  });
-  const id = (await created.json()).data._id;
+  await mongoose.connect(process.env.MONGO_URI);
+  const slot = await Slot.create({ resource: 'Race Test 50', startTime: new Date('2026-12-30T10:00:00Z') });
+  await mongoose.disconnect();
 
   // All 50 try to hold the same slot at the same moment
   const results = await Promise.all(
     tokens.map((token) =>
-      fetch(`${BASE}/slots/${id}/hold`, {
+      fetch(`${BASE}/slots/${slot._id}/hold`, {
         method: 'POST',
         headers: { ...headers, Authorization: `Bearer ${token}` },
       }).then((r) => r.status)

@@ -23,6 +23,7 @@ export default function Book() {
 
   const user = getUser();
   const name = user?.name || '';
+  const authHeader = { headers: { Authorization: `Bearer ${getToken()}` } };
 
   const show = (text, type = 'ok') => {
     setToast({ text, type });
@@ -67,7 +68,7 @@ export default function Book() {
     if (!user) return show('Please log in first', 'err');
     setBusy(id);
     try {
-      await axios.post(`${API}/slots/${id}/${action}`, {}, { headers: { Authorization: `Bearer ${getToken()}` } });
+      await axios.post(`${API}/slots/${id}/${action}`, {}, authHeader);
       show(action === 'hold' ? 'Slot held for 2 minutes. Confirm now.' : 'Slot booked successfully.');
     } catch (e) {
       if (e.response?.status === 409 && action === 'hold') {
@@ -84,7 +85,11 @@ export default function Book() {
     e.preventDefault();
     if (!resource || !startTime) return show('Select a resource and a date', 'err');
     try {
-      await axios.post(`${API}/slots`, { resource, startTime: new Date(startTime).toISOString() });
+      await axios.post(
+        `${API}/slots`,
+        { resource, startTime: new Date(startTime).toISOString() },
+        authHeader
+      );
       setSelected(resource);
       setResource('');
       setStartTime('');
@@ -129,17 +134,19 @@ export default function Book() {
             <span className="live">Live</span>
           </div>
 
-          <div className="panel">
-            <h3>Add a slot</h3>
-            <form className="row" onSubmit={addSlot}>
-              <select value={resource} onChange={(e) => setResource(e.target.value)}>
-                <option value="">Select resource</option>
-                {RESOURCES.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
-              <input type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-              <button type="submit">Add slot</button>
-            </form>
-          </div>
+          {user?.role === 'admin' && (
+            <div className="panel">
+              <h3>Add a slot (admin)</h3>
+              <form className="row" onSubmit={addSlot}>
+                <select value={resource} onChange={(e) => setResource(e.target.value)}>
+                  <option value="">Select resource</option>
+                  {RESOURCES.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <input type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+                <button type="submit">Add slot</button>
+              </form>
+            </div>
+          )}
 
           <div className="stats">
             <div className="stat"><b>{count('available')}</b><span>Available</span></div>
