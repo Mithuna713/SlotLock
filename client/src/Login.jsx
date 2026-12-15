@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { saveAuth } from './auth';
-
-const API = 'http://localhost:3000';
+import { API } from './config';
 
 export default function Login() {
   const [mode, setMode] = useState('login');

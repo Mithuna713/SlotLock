@@ -59,4 +59,27 @@ const confirmHold = wrap(async (req, res) => {
   res.json({ data: slot });
 });
 
-module.exports = { createSlot, listSlots, holdSlot, confirmHold };
+// Only the person who holds or booked the slot can cancel it
+const cancelSlot = wrap(async (req, res) => {
+  const { id } = req.params;
+  const userName = req.user.name;
+
+  const slot = await Slot.findOneAndUpdate(
+    {
+      _id: id,
+      $or: [
+        { status: 'held', heldBy: userName },
+        { status: 'booked', bookedBy: userName },
+      ],
+    },
+    { status: 'available', heldBy: null, holdExpiresAt: null, bookedBy: null },
+    { returnDocument: 'after' }
+  );
+
+  if (!slot) {
+    return sendRejection(res, id, 'Only the person who holds or booked this slot can cancel it');
+  }
+  res.json({ data: slot });
+});
+
+module.exports = { createSlot, listSlots, holdSlot, confirmHold, cancelSlot };

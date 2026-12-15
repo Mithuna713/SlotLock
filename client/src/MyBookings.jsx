@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { getUser } from './auth';
-
-const API = 'http://localhost:3000';
+import { API } from './config';
 
 export default function MyBookings() {
   const [slots, setSlots] = useState([]);
@@ -37,13 +36,17 @@ export default function MyBookings() {
     <div className="book">
       <div className="page-head">
         <h1>My bookings</h1>
-        <p>{name ? `Showing bookings for ${name}.` : 'Enter your name on the Book a slot page to see your bookings.'}</p>
+        <p>{name ? `Showing bookings for ${name}.` : 'Log in to see your bookings.'}</p>
       </div>
 
       {loading ? (
         <div className="empty">Loading...</div>
       ) : error ? (
         <div className="empty">{error}</div>
+      ) : !name ? (
+        <div className="empty">
+          Please <Link to="/login" className="inline-link">log in</Link> to see your bookings.
+        </div>
       ) : mine.length === 0 ? (
         <div className="empty">
           You have no bookings yet. <Link to="/book" className="inline-link">Book a slot</Link>

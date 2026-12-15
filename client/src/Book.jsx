@@ -2,13 +2,18 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { getToken, getUser } from './auth';
+import { API } from './config';
 
-const API = 'http://localhost:3000';
 const TABS = ['all', 'available', 'held', 'booked'];
 const RESOURCES = [
   'Seminar Hall 1', 'Seminar Hall 2', 'Ragam Hall', 'Geetham Hall', 'HPC Lab',
   'NMS Lab', 'Oracle Lab', 'Hall 360', 'Auditorium',
 ];
+const MESSAGES = {
+  hold: 'Slot held for 2 minutes. Confirm now.',
+  confirm: 'Slot booked successfully.',
+  cancel: 'Slot cancelled and released.',
+};
 
 export default function Book() {
   const [slots, setSlots] = useState([]);
@@ -69,7 +74,7 @@ export default function Book() {
     setBusy(id);
     try {
       await axios.post(`${API}/slots/${id}/${action}`, {}, authHeader);
-      show(action === 'hold' ? 'Slot held for 2 minutes. Confirm now.' : 'Slot booked successfully.');
+      show(MESSAGES[action]);
     } catch (e) {
       if (e.response?.status === 409 && action === 'hold') {
         show('Too late. Someone else just took this slot.', 'err');
@@ -169,7 +174,8 @@ export default function Book() {
           ) : (
             <div className="grid">
               {shown.map((s) => {
-                const mine = s.heldBy === name;
+                const heldByMe = s.status === 'held' && s.heldBy === name;
+                const bookedByMe = s.status === 'booked' && s.bookedBy === name;
                 return (
                   <div key={s._id} className={`card ${s.status}`}>
                     <h4>{new Date(s.startTime).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</h4>
@@ -178,12 +184,12 @@ export default function Book() {
 
                     {s.status === 'held' && (
                       <p className="info">
-                        Held by <b>{mine ? 'you' : s.heldBy}</b>
+                        Held by <b>{heldByMe ? 'you' : s.heldBy}</b>
                         <span className="timer"> {fmt(secondsLeft(s))}</span>
                       </p>
                     )}
                     {s.status === 'booked' && (
-                      <p className="info">Booked by <b>{s.bookedBy === name ? 'you' : s.bookedBy}</b></p>
+                      <p className="info">Booked by <b>{bookedByMe ? 'you' : s.bookedBy}</b></p>
                     )}
 
                     <div className="actions">
@@ -192,9 +198,19 @@ export default function Book() {
                           {busy === s._id ? 'Holding...' : 'Hold slot'}
                         </button>
                       )}
-                      {s.status === 'held' && mine && (
-                        <button className="btn-green" disabled={busy === s._id} onClick={() => act(s._id, 'confirm')}>
-                          {busy === s._id ? 'Confirming...' : 'Confirm booking'}
+                      {heldByMe && (
+                        <>
+                          <button className="btn-green" disabled={busy === s._id} onClick={() => act(s._id, 'confirm')}>
+                            {busy === s._id ? 'Please wait...' : 'Confirm'}
+                          </button>
+                          <button className="btn-outline" disabled={busy === s._id} onClick={() => act(s._id, 'cancel')}>
+                            Release
+                          </button>
+                        </>
+                      )}
+                      {bookedByMe && (
+                        <button className="btn-outline" disabled={busy === s._id} onClick={() => act(s._id, 'cancel')}>
+                          {busy === s._id ? 'Cancelling...' : 'Cancel booking'}
                         </button>
                       )}
                     </div>
