@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
+import { getUser } from './auth';
 
 const API = 'http://localhost:3000';
 
@@ -8,7 +9,7 @@ export default function MyBookings() {
   const [slots, setSlots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const name = (localStorage.getItem('slotlock-name') || '').trim();
+  const name = getUser()?.name || '';
 
   useEffect(() => {
     const load = async () => {

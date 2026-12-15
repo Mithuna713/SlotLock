@@ -1,13 +1,30 @@
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import Home from './Home';
 import Book from './Book';
 import MyBookings from './MyBookings';
 import About from './About';
 import FAQ from './FAQ';
+import Login from './Login';
 import NotFound from './NotFound';
 import CookieBanner from './CookieBanner';
+import { getUser, clearAuth } from './auth';
 
 export default function App() {
+  const [user, setUser] = useState(getUser());
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const sync = () => setUser(getUser());
+    window.addEventListener('slotlock-auth', sync);
+    return () => window.removeEventListener('slotlock-auth', sync);
+  }, []);
+
+  const logout = () => {
+    clearAuth();
+    navigate('/login');
+  };
+
   return (
     <div className="site">
       <nav className="nav">
@@ -20,6 +37,16 @@ export default function App() {
             <NavLink to="/about">About</NavLink>
             <NavLink to="/faq">FAQ</NavLink>
           </div>
+          <div className="nav-user">
+            {user ? (
+              <>
+                <span className="who">{user.name}</span>
+                <button className="btn-outline small" onClick={logout}>Log out</button>
+              </>
+            ) : (
+              <Link to="/login" className="btn-link small">Log in</Link>
+            )}
+          </div>
         </div>
       </nav>
 
@@ -30,6 +57,7 @@ export default function App() {
           <Route path="/my-bookings" element={<MyBookings />} />
           <Route path="/about" element={<About />} />
           <Route path="/faq" element={<FAQ />} />
+          <Route path="/login" element={<Login />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>

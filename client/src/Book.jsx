@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
+import { getToken, getUser } from './auth';
 
 const API = 'http://localhost:3000';
 const TABS = ['all', 'available', 'held', 'booked'];
@@ -10,7 +12,6 @@ const RESOURCES = [
 
 export default function Book() {
   const [slots, setSlots] = useState([]);
-  const [userName, setUserName] = useState(localStorage.getItem('slotlock-name') || '');
   const [resource, setResource] = useState('');
   const [startTime, setStartTime] = useState('');
   const [selected, setSelected] = useState(RESOURCES[0]);
@@ -19,6 +20,9 @@ export default function Book() {
   const [busy, setBusy] = useState('');
   const [now, setNow] = useState(Date.now());
   const [loading, setLoading] = useState(true);
+
+  const user = getUser();
+  const name = user?.name || '';
 
   const show = (text, type = 'ok') => {
     setToast({ text, type });
@@ -45,12 +49,6 @@ export default function Book() {
     };
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem('slotlock-name', userName);
-  }, [userName]);
-
-  const name = userName.trim();
-
   const view = slots.map((s) =>
     s.status === 'held' && new Date(s.holdExpiresAt).getTime() <= now
       ? { ...s, status: 'available' }
@@ -66,10 +64,10 @@ export default function Book() {
   const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
   const act = async (id, action) => {
-    if (!name) return show('Enter your name first', 'err');
+    if (!user) return show('Please log in first', 'err');
     setBusy(id);
     try {
-      await axios.post(`${API}/slots/${id}/${action}`, { userName: name });
+      await axios.post(`${API}/slots/${id}/${action}`, {}, { headers: { Authorization: `Bearer ${getToken()}` } });
       show(action === 'hold' ? 'Slot held for 2 minutes. Confirm now.' : 'Slot booked successfully.');
     } catch (e) {
       if (e.response?.status === 409 && action === 'hold') {
@@ -104,16 +102,11 @@ export default function Book() {
         <p>Choose a hall or lab, hold a time and confirm within 2 minutes.</p>
       </div>
 
-      <div className="panel">
-        <h3>Your name</h3>
-        <div className="row">
-          <input
-            placeholder="Enter your name to hold or book slots"
-            value={userName}
-            onChange={(e) => setUserName(e.target.value)}
-          />
+      {!user && (
+        <div className="panel notice">
+          You need an account to hold or book slots. <Link to="/login" className="inline-link">Log in or register</Link>
         </div>
-      </div>
+      )}
 
       <div className="layout">
         <aside className="sidebar">

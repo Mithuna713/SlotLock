@@ -1,9 +1,7 @@
 const Slot = require('../models/Slot');
 
-const getUserName = (req) => {
-  const name = req.body?.userName;
-  return typeof name === 'string' ? name.trim() : '';
-};
+// Lets async errors reach the central errorHandler
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // Why did the update match nothing: missing slot, or not allowed?
 const sendRejection = async (res, id, message) => {
@@ -11,13 +9,13 @@ const sendRejection = async (res, id, message) => {
   res.status(exists ? 409 : 404).json({ message: exists ? message : 'Slot not found' });
 };
 
-const createSlot = async (req, res) => {
+const createSlot = wrap(async (req, res) => {
   const { resource, startTime } = req.body || {};
   const slot = await Slot.create({ resource, startTime });
   res.status(201).json({ data: slot });
-};
+});
 
-const listSlots = async (req, res) => {
+const listSlots = wrap(async (req, res) => {
   const now = new Date();
   const slots = await Slot.find().sort({ startTime: 1 }).lean();
   const data = slots.map((s) =>
@@ -26,12 +24,11 @@ const listSlots = async (req, res) => {
       : s
   );
   res.json({ data });
-};
+});
 
-const holdSlot = async (req, res) => {
+const holdSlot = wrap(async (req, res) => {
   const { id } = req.params;
-  const userName = getUserName(req);
-  if (!userName) return res.status(400).json({ message: 'userName is required' });
+  const userName = req.user.name; // from the login token, not from the request body
 
   const now = new Date();
   // Check and update happen in one step, so only one request can win
@@ -46,12 +43,11 @@ const holdSlot = async (req, res) => {
 
   if (!slot) return sendRejection(res, id, 'Slot is already held or booked');
   res.json({ data: slot });
-};
+});
 
-const confirmHold = async (req, res) => {
+const confirmHold = wrap(async (req, res) => {
   const { id } = req.params;
-  const userName = getUserName(req);
-  if (!userName) return res.status(400).json({ message: 'userName is required' });
+  const userName = req.user.name;
 
   const slot = await Slot.findOneAndUpdate(
     { _id: id, status: 'held', heldBy: userName, holdExpiresAt: { $gt: new Date() } },
@@ -61,6 +57,6 @@ const confirmHold = async (req, res) => {
 
   if (!slot) return sendRejection(res, id, 'Hold expired or belongs to someone else');
   res.json({ data: slot });
-};
+});
 
 module.exports = { createSlot, listSlots, holdSlot, confirmHold };
